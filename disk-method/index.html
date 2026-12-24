@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회전체의 부피: 원판법</title>
+<meta name="description" content="회전체의 부피를 원판으로 나누어 이해하는 수업용 시각화">
+<style>
+:root{
+  --bg:#f5f7f6; --panel:#ffffff; --ink:#17252d; --sub:#566670; --line:#d3dbdd;
+  --grid:#dde4e5; --axis:#8b999f; --warp:#b9c6ca;
+  --v1:#1b5fcc; --v2:#cc3d2a; --v3:#17835a;
+  --pos:#e0a100; --postext:#8a6100; --neg:#8a4fc4; --focus:#1b5fcc;
+}
+:root[data-theme="dark"]{
+  --bg:#101a20; --panel:#18252c; --ink:#edf3f4; --sub:#a3b3ba; --line:#30414a;
+  --grid:#22323a; --axis:#71838c; --warp:#3f545e;
+  --v1:#7fb0ff; --v2:#ff8d78; --v3:#62d3a2;
+  --pos:#f2c14a; --postext:#f2c14a; --neg:#c39af0; --focus:#7fb0ff;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);display:flex;flex-direction:column;
+  font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;
+  line-height:1.6;word-break:keep-all}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);
+  border-radius:8px;padding:8px 14px;cursor:pointer;min-height:42px}
+button:hover{border-color:var(--sub)}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,33vw,500px)}
+#stage{position:relative;min-height:0;min-width:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hint{position:absolute;left:14px;max-width:calc(100% - 28px);bottom:12px;padding:2px 8px;border-radius:6px;background:var(--bg);margin:0;color:var(--sub);font-size:15px;pointer-events:none}
+aside{background:var(--panel);border-left:1px solid var(--line);padding:28px;overflow:auto;
+  display:flex;flex-direction:column;gap:20px}
+h1{font-size:clamp(25px,2.3vw,36px);line-height:1.3;margin:0;text-wrap:balance}
+#home{color:var(--sub);font-size:15px;align-self:flex-start;margin-bottom:-8px}
+#text{margin:0;font-size:clamp(17px,1.35vw,21px)}
+.num{font-family:"STIX Two Text","Times New Roman",serif;font-variant-numeric:tabular-nums}
+#calc{margin:0;font-size:clamp(17px,1.3vw,21px);color:var(--sub);overflow-wrap:anywhere}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+nav{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-top:1px solid var(--line)}
+#steps{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+#steps button{padding:4px 12px;min-height:38px;font-size:15px}
+@media (max-width:820px){
+  html,body{height:auto}
+  main{display:block}
+  #stage{height:56vh}
+  #hint{font-size:13px;bottom:2px;padding:0 6px}
+  aside{border-left:0;border-top:1px solid var(--line);padding:20px}
+  nav{position:sticky;bottom:0;padding:10px 12px}
+  #steps{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;padding:4px}
+  #steps button{flex:none}
+}
+#formula{font-size:clamp(21px,1.8vw,30px);line-height:1.9;margin:0}
+#formula sup,#formula sub{font-size:.62em;line-height:0}
+.int{display:inline-block;position:relative;font-size:1.5em;line-height:1;vertical-align:-.12em;margin-right:.62em}
+.int i{position:absolute;left:.62em;font-size:.42em;font-style:normal;line-height:1}
+.int i:first-child{top:-.25em}.int i:last-child{bottom:-.3em;left:.4em}
+.r{color:var(--v2)}.h{color:var(--v1)}.d{color:var(--v3)}
+#live{margin:0;font-family:inherit;font-size:clamp(17px,1.35vw,21px);font-weight:600;white-space:pre-line}
+#sliders{display:grid;gap:8px}
+#sliders label{display:grid;grid-template-columns:7.6em 1fr;gap:10px;align-items:center;font-size:17px}
+#sliders input{width:100%;height:32px;accent-color:var(--v1)}
+#custom{display:flex;flex-wrap:wrap;gap:10px;font-size:17px;align-items:center}
+#custom input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;width:4em}
+#custom #cf{width:10em}
+#err{margin:0;color:var(--v2);font-size:16px;flex-basis:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div id="stage">
+    <canvas id="cv" role="img" aria-label="회전체 그림"></canvas>
+    <p id="hint">그림을 끌면 돌아갑니다</p>
+  </div>
+  <aside>
+    <a id="home" href="../index.html">← 자료 목록</a>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div id="custom">
+      <label>y = <input id="cf" autocomplete="off" spellcheck="false"></label>
+      <label>x: <input id="ca" type="number" step="any" aria-label="시작"> ~ <input id="cb" type="number" step="any" aria-label="끝"></label>
+      <p id="err" role="alert"></p>
+    </div>
+    <div id="sliders">
+      <label data-k="phi"><span></span><input type="range" min="0" max="360" step="1"></label>
+      <label data-k="x"><span></span><input type="range"></label>
+      <label data-k="y"><span></span><input type="range"></label>
+      <label data-k="u"><span></span><input type="range" min="0" max="1" step="0.01"></label>
+      <label data-k="n"><span></span><input type="range" min="1" max="40" step="1"></label>
+    </div>
+    <p id="formula" class="num"></p>
+    <p id="live" class="num"></p>
+    <div class="tools">
+      <button id="play">재생</button>
+      <button id="hide" aria-pressed="false">식 가리기</button>
+      <button id="reset">처음 값으로</button>
+      <button id="theme" aria-pressed="false">어두운 화면</button>
+      <button id="full">전체 화면</button>
+    </div>
+  </aside>
+</main>
+<nav aria-label="장면 이동">
+  <button id="prev">이전</button>
+  <div id="steps"></div>
+  <button id="next">다음</button>
+</nav>
+<script>
+"use strict";
+const int=(a,b)=>`<span class="int"><i>${b}</i>∫<i>${a}</i></span>`;
+/* 장면 추가·수정은 이 배열만 고치면 됩니다. f: 곡선, g: 안쪽 곡선, a~b: 구간, use: 보여 줄 막대, play: 재생할 막대 */
+const AXIS="x", CAM=[-.62,.2];
+const root={f:Math.sqrt,a:0,b:4,label:"y = √x"};
+const SCENES=[
+  {tab:"시작",title:"이 영역을 돌리면 부피는 얼마일까?",...root,kind:"region",use:[],
+   text:"y = √x와 x축 사이, 0부터 4까지의 영역입니다. 이 영역을 x축 둘레로 한 바퀴 돌립니다. 어떤 입체가 될지 먼저 상상해 보세요."},
+  {tab:"돌리기",title:"x축 둘레로 한 바퀴",...root,kind:"sweep",use:["phi"],p:{phi:0},play:"phi",auto:true,
+   text:"영역이 지나간 자리가 회전체입니다. 전체를 한꺼번에 보면 어렵지만, 얇게 자르면 쉬워집니다."},
+  {tab:"선 하나",title:"선 하나는 원을 그린다",...root,kind:"line",use:["x","phi"],p:{x:2,phi:0},play:"phi",auto:true,
+   text:"x에서 세운 선 하나만 돌려 봅니다. 원이 생기고, 그 반지름은 곡선의 높이 √x입니다.",
+   eq:`넓이 = π<span class="r">r</span><sup>2</sup> = π(<span class="r">√x</span>)<sup>2</sup>`},
+  {tab:"두께",title:"두께를 주면 원판",...root,kind:"slab",use:["x"],p:{x:2.4},play:"x",
+   text:"원에 얇은 두께 dx를 주면 원판이 됩니다. 부피는 밑넓이에 두께를 곱한 값입니다. 그림의 두께는 보기 쉽게 0.4로 두었습니다.",
+   eq:`π<span class="r">r</span><sup>2</sup> <span class="d">dx</span> = π(<span class="r">√x</span>)<sup>2</sup> <span class="d">dx</span>`},
+  {tab:"쌓기",title:"원판을 쌓아 올리면",...root,kind:"stack",use:["n"],p:{n:6},play:"n",
+   text:"원판을 나란히 붙이면 회전체와 비슷해집니다. 개수를 늘리면 계단이 사라지고, 합은 실제 부피에 가까워집니다. 반지름은 각 조각의 오른쪽 끝에서 쟀습니다."},
+  {tab:"적분",title:"무한히 얇게 쌓은 것이 적분",...root,kind:"solid",use:["phi"],p:{phi:360},play:"phi",
+   text:"제곱과 제곱근이 만나 x만 남습니다. 나머지는 x의 적분입니다.",
+   eq:`V = ${int(0,4)}π(<span class="r">√x</span>)<sup>2</sup> <span class="d">dx</span><br>&nbsp;&nbsp;= π${int(0,4)}x <span class="d">dx</span> = π · 8 = <b>8π</b>`},
+  {tab:"원뿔",title:"원뿔 부피의 ⅓은 어디서 올까?",f:x=>x/2,a:0,b:4,label:"y = x/2",kind:"slab",use:["x"],p:{x:3},play:"x",
+   text:"직선을 돌리면 원뿔입니다. 원판의 넓이가 x²에 비례하므로 적분할 때 ⅓이 나옵니다. 밑면 반지름 2, 높이 4인 원뿔의 공식 ⅓πr²h와 같습니다.",
+   eq:`V = ${int(0,4)}π(<span class="r">x/2</span>)<sup>2</sup> <span class="d">dx</span> = <b>16π/3</b>`},
+  {tab:"구",title:"반원을 돌리면 구",f:x=>Math.sqrt(Math.max(0,4-x*x)),a:-2,b:2,label:"y = √(4 − x²)",at:.7,kind:"slab",use:["x"],p:{x:.8},play:"x",
+   text:"반지름 2인 반원을 돌리면 구가 됩니다. 결과는 공식 4πr³/3에 r = 2를 넣은 값과 같습니다.",
+   eq:`V = ${int('−2',2)}π(<span class="r">4 − x<sup>2</sup></span>) <span class="d">dx</span> = <b>32π/3</b>`},
+  {tab:"구멍",title:"가운데가 비어 있다면",f:Math.sqrt,g:x=>x/2,a:0,b:4,label:"y = √x",glabel:"y = x/2",at:.3,kind:"washer",use:["x"],p:{x:1.6},play:"x",cam:[-.75,.2],
+   text:"두 곡선 사이를 돌리면 단면은 구멍 뚫린 원판(와셔)입니다. 큰 원에서 작은 원을 뺍니다. (R − r)²이 아니라 R² − r²입니다.",
+   eq:`V = ${int(0,4)}π(<span class="h">x</span> − <span class="r">x<sup>2</sup>/4</span>) <span class="d">dx</span> = <b>8π/3</b>`},
+  {tab:"직접 해 보기",title:"함수를 직접 넣어 보세요",f:x=>1+Math.sin(x)/2,a:0,b:5,label:"y = 1+sin(x)/2",src:"1+sin(x)/2",kind:"stack",use:["n","phi"],p:{n:20},play:"n",
+   text:"식은 sqrt(x), x^2/4, exp(-x), 1+sin(x)/2처럼 씁니다. 원판의 합과 실제 부피를 비교해 보세요.",
+   eq:`V = ∫ π f(x)<sup>2</sup> <span class="d">dx</span>`}
+];
+
+
+const $=id=>document.getElementById(id), PI=Math.PI, TAU=2*PI;
+const cv=$("cv"), ctx=cv.getContext("2d"), off=document.createElement("canvas"), octx=off.getContext("2d");
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+let idx=0, S=null, V={}, play=null, drag=null, hidden=false, raf=0, last=0, C={}, az=0, el=0, view=null, Q=[], ok=true;
+
+/* ---------- 계산 ---------- */
+const fmt=(x,d=2)=>{ const r=+x.toFixed(d); return String(Object.is(r,-0)?0:r).replace("-","−"); };
+const f=x=>AXIS==="x"?Math.abs(S.f(x)):S.f(x), g=x=>S.g?S.g(x):0;
+function simpson(F,a,b,n=4000){ const h=(b-a)/n; let s=F(a)+F(b); for (let i=1;i<n;i++) s+=F(a+i*h)*(i%2?4:2); return s*h/3; }
+const exact=()=>AXIS==="x"?simpson(x=>PI*(f(x)**2-g(x)**2),S.a,S.b):simpson(x=>TAU*x*f(x),S.a,S.b);
+function sum(n){
+  const d=(S.b-S.a)/n; let s=0;
+  for (let i=1;i<=n;i++){ const x=S.a+i*d; s+=AXIS==="x"?PI*f(x)**2*d:PI*(x*x-(x-d)**2)*f(x); }
+  return s;
+}
+function piText(v){                              // 8π/3 ≈ 8.38 꼴로 적는다
+  const k=v/PI;
+  for (let d=1;d<=12;d++){ const m=Math.round(k*d); if (m>0&&Math.abs(k*d-m)<2e-5*d) return `${m===1?"":m}π${d>1?"/"+d:""} ≈ ${fmt(v)}`; }
+  return "약 "+fmt(v);
+}
+/* 직접 입력한 식 읽기: 숫자, x, + − * / ^, 괄호, sqrt sin cos tan exp ln abs, pi, e */
+function parse(src){
+  const t=src.toLowerCase().replace(/−/g,"-").replace(/×|·/g,"*").replace(/÷/g,"/").replace(/√/g,"sqrt").replace(/π/g,"pi").replace(/²/g,"^2").replace(/³/g,"^3").match(/\d*\.?\d+|sqrt|sin|cos|tan|exp|ln|abs|pi|[ex+\-*/^()]|\S/g)||[];
+  const fn={sqrt:Math.sqrt,sin:Math.sin,cos:Math.cos,tan:Math.tan,exp:Math.exp,ln:Math.log,abs:Math.abs};
+  let i=0; const bad=()=>{ throw new Error("식을 읽을 수 없습니다. 예: sqrt(x), 4-x^2, 1+sin(x)"); };
+  const sumE=()=>{ let l=term(); while (t[i]==="+"||t[i]==="-"){ const o=t[i++],a=l,b=term(); l=o==="+"?x=>a(x)+b(x):x=>a(x)-b(x); } return l; };
+  const term=()=>{ let l=una(); for (;;){ const o=t[i];
+    if (o==="*"||o==="/"){ i++; const a=l,b=una(); l=o==="*"?x=>a(x)*b(x):x=>a(x)/b(x); }
+    else if (o&&(o==="("||o==="x"||o==="e"||o==="pi"||fn[o]||/^[\d.]/.test(o))){ const a=l,b=pow(); l=x=>a(x)*b(x); }
+    else return l; } };
+  const una=()=>{ if (t[i]==="-"){ i++; const a=una(); return x=>-a(x); } if (t[i]==="+") i++; return pow(); };
+  const pow=()=>{ const a=atom(); if (t[i]==="^"){ i++; const b=una(); return x=>a(x)**b(x); } return a; };
+  const atom=()=>{ const o=t[i++];
+    if (o==="("){ const a=sumE(); if (t[i++]!==")") bad(); return a; }
+    if (o==="x") return x=>x; if (o==="e") return ()=>Math.E; if (o==="pi") return ()=>PI;
+    if (fn[o]){ const a=t[i]==="("?atom():pow(); return x=>fn[o](a(x)); }
+    if (o&&/^\d*\.?\d+$/.test(o)){ const v=+o; return ()=>v; } bad(); };
+  const r=sumE(); if (i<t.length) bad(); return r;
+}
+function readCustom(){
+  try {
+    const F=parse($("cf").value), a=parseFloat($("ca").value), b=parseFloat($("cb").value);
+    if (!(a<b)) throw new Error("시작 값이 끝 값보다 작아야 합니다.");
+    if (AXIS==="y"&&a<0) throw new Error("y축 둘레로 돌리므로 x는 0 이상이어야 합니다.");
+    for (let i=0;i<=200;i++){
+      const y=F(a+(b-a)*i/200);
+      if (!Number.isFinite(y)) throw new Error("이 구간에서 정의되지 않는 곳이 있습니다.");
+      if (Math.abs(y)>100) throw new Error("값이 너무 큽니다. 구간을 줄여 보세요.");
+      if (AXIS==="y"&&y<-1e-9) throw new Error("높이가 음수인 곳이 있습니다. y ≥ 0인 구간을 넣어 주세요.");
+    }
+    S={...S,f:F,a,b,label:"y = "+$("cf").value}; $("err").textContent=""; ok=true;
+  } catch(e){ $("err").textContent=e.message; ok=false; }
+  ranges(); panel(); draw();
+}
+
+/* ---------- 오른쪽 설명 ---------- */
+const NAMES={phi:v=>`회전각 ${Math.round(v)}°`,x:v=>`x = ${fmt(v)}`,y:v=>`y = ${fmt(v)}`,u:v=>`펼치기 ${Math.round(v*100)}%`,n:v=>`${AXIS==="x"?"원판":"껍질"} ${v}개`};
+function ranges(){
+  document.querySelectorAll("#sliders label").forEach(l=>{
+    const k=l.dataset.k, e=l.querySelector("input"); l.hidden=!S.use.includes(k);
+    if (k==="x"){ e.min=S.a; e.max=S.b; e.step=(S.b-S.a)/100; V.x=Math.max(S.a,Math.min(S.b,V.x)); }
+    if (k==="y"){ e.min=0; e.max=f(S.a); e.step=f(S.a)/100; }
+    e.value=V[k];
+  });
+}
+function panel(){
+  document.querySelectorAll("#sliders label").forEach(l=>{ const k=l.dataset.k; l.querySelector("span").textContent=NAMES[k](V[k]); const e=l.querySelector("input"); if (+e.value!==V[k]) e.value=V[k]; });
+  $("formula").hidden=hidden; $("formula").innerHTML=S.eq||"";
+  $("live").textContent=!ok?"":hidden?"값을 먼저 예상해 보세요.":live();
+}
+function live(){
+  const x=V.x, r=f(x), d=(S.b-S.a)/10, E=()=>exact();
+  switch(S.kind){
+    case "line": return AXIS==="x"?`r = ${fmt(r)},  넓이 πr² = ${fmt(PI*r*r)}`:`r = ${fmt(x)}, h = ${fmt(r)}\n옆넓이 2πrh = ${fmt(TAU*x*r)}`;
+    case "point": return `r = ${fmt(x)},  둘레 2πr = ${fmt(TAU*x)}`;
+    case "slab": return AXIS==="x"?`r = ${fmt(r)}, Δx = ${fmt(d)}\nπr²Δx = ${fmt(PI*r*r*d)}`:`r = ${fmt(x)}, h = ${fmt(r)}, Δx = ${fmt(d)}\n2πrhΔx = ${fmt(TAU*x*r*d)}`;
+    case "unroll": return `가로 2πr = ${fmt(TAU*x)}, 세로 h = ${fmt(r)}\n넓이 2πrh = ${fmt(TAU*x*r)}`;
+    case "stack": { const s=sum(V.n), e=E(); return `${V.n}개의 합 = ${fmt(s)}\n실제 부피 = ${piText(e)}\n차이 = ${fmt(Math.abs(s-e))}`; }
+    case "washer": return `R = ${fmt(r)}, r = ${fmt(g(x))}\nπ(R² − r²) = ${fmt(PI*(r*r-g(x)**2))}`;
+    case "hdisk": { const q=S.inv(V.y); return `반지름 = ${fmt(q)}\n넓이 = ${fmt(PI*q*q)}`; }
+    default: return S.live||"";
+  }
+}
+
+/* ---------- 장면과 움직임 ---------- */
+function setScene(k){
+  idx=Math.max(0,Math.min(SCENES.length-1,k)); S={...SCENES[idx]}; ok=true; play=null; view=null;
+  V={phi:360,x:(S.a+S.b)/2,y:1,u:0,n:6,...S.p}; [az,el]=S.cam||CAM;
+  $("title").textContent=S.title; $("text").textContent=S.text;
+  $("custom").hidden=!S.src; if (S.src){ $("cf").value=S.src; $("ca").value=S.a; $("cb").value=S.b; $("err").textContent=""; }
+  $("play").hidden=!S.play;
+  [...$("steps").children].forEach((b,i)=>{ b.setAttribute("aria-pressed",i===idx); if (i===idx) b.scrollIntoView({block:"nearest",inline:"center"}); });
+  $("prev").disabled=idx===0; $("next").disabled=idx===SCENES.length-1;
+  history.replaceState(null,"","#"+(idx+1));
+  ranges(); panel(); draw();
+  if (S.auto) start(500);
+}
+function start(delay=0){
+  if (!S.play) return;
+  const k=S.play, r=document.querySelector(`#sliders label[data-k=${k}] input`), a=+r.min, b=+r.max;
+  if (still.matches){ V[k]=b; panel(); draw(); return; }
+  play={k,a,b,t0:performance.now()+delay,ms:k==="n"?5000:2800}; draw();
+}
+function draw(){ if (!raf) raf=requestAnimationFrame(frame); }
+function frame(now){
+  raf=0; const ease=1-Math.exp(-Math.max(now-last,16)/130); last=now; let more=false;
+  if (play){
+    const t=Math.max(0,Math.min(1,(now-play.t0)/play.ms)), q=t*t*(3-2*t), v=play.a+(play.b-play.a)*(play.k==="n"?t*t:q);
+    V[play.k]=play.k==="n"?Math.round(v):v; panel(); if (t<1) more=true; else play=null;
+  }
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
+  if (!W||!H) return;
+  for (const c of [cv,off]) if (c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){ c.width=Math.round(W*dpr); c.height=Math.round(H*dpr); }
+  for (const c of [ctx,octx]){ c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H); c.lineJoin="round"; }
+  if (ok){ if (fit(W,H,ease)) more=true; scene(W,H); }
+  if (more) draw();
+}
+function peak(){ let m=0; for (let i=0;i<=60;i++) m=Math.max(m,f(S.a+(S.b-S.a)*i/60)); return m||1; }
+function fit(W,H,ease){
+  const m=peak(); let c,R;
+  if (AXIS==="x"){ c=[(S.a+S.b)/2,0,0]; R=Math.hypot((S.b-S.a)/2,m)*1.04; }
+  else { c=[0,m/2,0]; R=Math.hypot(S.b,m/2)*1.04; if (S.kind==="unroll"||S.kind==="slab") R=Math.max(R,(PI*V.x*V.u+.5)*1.02); }
+  const goal={s:Math.min(W,H*1.12)*.43/R,c}; if (!view||still.matches){ view=goal; return false; }
+  view.c=c; if (Math.abs(goal.s-view.s)>.2){ view.s+=(goal.s-view.s)*ease; return true; } view.s=goal.s; return false;
+}
+
+/* ---------- 3차원 (y축이 위) ---------- */
+function rot([x,y,z]){
+  const u=x*Math.cos(az)+z*Math.sin(az), w=z*Math.cos(az)-x*Math.sin(az);
+  return [u,y*Math.cos(el)-w*Math.sin(el),y*Math.sin(el)+w*Math.cos(el)];
+}
+let P;                                            // 화면 좌표
+/* 회전축 방향 위치 s, 축에서의 거리 r, 각 t → 공간의 점 */
+const at=(s,r,t)=>AXIS==="x"?[s,r*Math.cos(t),r*Math.sin(t)]:[r*Math.cos(t),s,-r*Math.sin(t)];
+const quad=(p,color)=>Q.push({p,color});
+/* 단면의 선분(또는 곡선)을 t0~t1만큼 돌린 면 */
+function sweep(prof,ns,color,t0=0,t1=TAU,nt=48){
+  const m=Math.max(1,Math.ceil(nt*(t1-t0)/TAU)); if (t1-t0<1e-3) return;
+  for (let i=0;i<ns;i++){ const [s0,r0]=prof(i/ns),[s1,r1]=prof((i+1)/ns);
+    for (let j=0;j<m;j++){ const a=t0+(t1-t0)*j/m,b=t0+(t1-t0)*(j+1)/m; quad([at(s0,r0,a),at(s1,r1,a),at(s1,r1,b),at(s0,r0,b)],color); } }
+}
+const seg=(s0,r0,s1,r1)=>q=>[s0+(s1-s0)*q,r0+(r1-r0)*q];
+const X=q=>S.a+(S.b-S.a)*q;
+function solid(color,t1){                         // 회전체 겉면
+  if (AXIS==="x"){
+    sweep(q=>[X(q),f(X(q))],36,color,0,t1); if (S.g) sweep(q=>[X(q),g(X(q))],36,color,0,t1);
+    for (const x of [S.a,S.b]) if (f(x)-g(x)>1e-6) sweep(seg(x,g(x),x,f(x)),4,color,0,t1);
+  } else {
+    sweep(q=>[f(X(q)),X(q)],36,color,0,t1); sweep(seg(0,S.a,0,S.b),6,color,0,t1);
+    for (const x of [S.a,S.b]) if (x>1e-6&&f(x)>1e-6) sweep(seg(0,x,f(x),x),6,color,0,t1);
+  }
+}
+function region(color,t){                         // 돌리기 전의 평면 영역
+  for (let i=0;i<30;i++){ const a=X(i/30),b=X((i+1)/30);
+    quad(AXIS==="x"?[at(a,g(a),t),at(b,g(b),t),at(b,f(b),t),at(a,f(a),t)]:[at(0,a,t),at(0,b,t),at(f(b),b,t),at(f(a),a,t)],color); }
+}
+function ring(x0,x1,r0,r1,color,t1=TAU,nt=48){     // 속이 빈(또는 찬) 원판
+  sweep(seg(x0,r1,x1,r1),1,color,0,t1,nt); if (r0>1e-6) sweep(seg(x0,r0,x1,r0),1,color,0,t1,nt);
+  for (const x of [x0,x1]) sweep(seg(x,r0,x,r1),3,color,0,t1,nt);
+}
+const LIGHT=(v=>v.map(t=>t/Math.hypot(...v)))([.3,.65,.7]);
+function flush(c){                                // 모아 둔 면을 뒤에서부터 칠한다
+  for (const q of Q){
+    q.v=q.p.map(rot); q.d=q.v.reduce((s,v)=>s+v[2],0)/q.v.length;
+    const [a,b,e,h]=q.v, u=e.map((t,i)=>t-a[i]), w=h.map((t,i)=>t-b[i]);
+    const n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]], L=Math.hypot(...n)||1, sg=n[2]<0?-1:1;
+    q.k=.72+.32*Math.max(-.4,sg*(n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2])/L);
+  }
+  Q.sort((a,b)=>a.d-b.d);
+  for (const q of Q){
+    c.fillStyle=c.strokeStyle=`rgb(${q.color.map(t=>Math.min(255,Math.round(t*q.k)))})`; c.lineWidth=.8;
+    c.beginPath(); q.p.forEach((p,i)=>i?c.lineTo(...P(p)):c.moveTo(...P(p))); c.closePath(); c.fill(); c.stroke();
+  }
+  Q=[];
+}
+function ghost(alpha,build){                      // 비치는 덩어리는 따로 그려 한 번에 겹친다
+  if (alpha<.01) return; build(); octx.clearRect(0,0,off.width,off.height); flush(octx);
+  ctx.save(); ctx.globalAlpha=alpha; ctx.drawImage(off,0,0,cv.clientWidth,cv.clientHeight); ctx.restore();
+}
+function path(ps,color,w=2,dash=[]){
+  ctx.beginPath(); ps.forEach((p,i)=>i?ctx.lineTo(...P(p)):ctx.moveTo(...P(p)));
+  ctx.strokeStyle=color; ctx.lineWidth=w; ctx.setLineDash(dash); ctx.lineCap="round"; ctx.stroke(); ctx.setLineDash([]);
+}
+function label(t,p,color,dx=0,dy=0,size=19){
+  const q=P(p); ctx.font=`700 ${size}px "Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.strokeStyle=C.bg; ctx.lineWidth=6; ctx.strokeText(t,q[0]+dx,q[1]+dy); ctx.fillStyle=color; ctx.fillText(t,q[0]+dx,q[1]+dy);
+}
+const circle=(s,r)=>Array.from({length:73},(_,i)=>at(s,r,i*TAU/72));
+function dot3(p,color){ const q=P(p); ctx.beginPath(); ctx.arc(q[0],q[1],6,0,TAU); ctx.fillStyle=color; ctx.fill(); }
+
+function scene(W,H){
+  P=v=>{ const r=rot(v),c=rot(view.c); return [W/2+(r[0]-c[0])*view.s,H/2-(r[1]-c[1])*view.s]; };
+  const m=peak(), sol=C.solid, hot=C.hot, reg=C.region, x=V.x, d=(S.b-S.a)/10, t1=V.phi*PI/180, flat=AXIS==="x";
+  /* 좌표축 */
+  const pad=.12*Math.max(S.b-S.a,m), xl=flat?S.a-pad:-S.b-pad;
+  path([[Math.min(0,xl),0,0],[S.b+2*pad,0,0]],C.axis,1.5); path([[0,flat?-m-pad:0,0],[0,m+2*pad,0]],C.axis,1.5);
+  const axisLine=()=>flat?path([[S.a-pad,0,0],[S.b+2*pad,0,0]],C.sub,2,[8,7]):path([[0,-pad,0],[0,m+2*pad,0]],C.sub,2,[8,7]);
+
+  if (S.kind==="region"||S.kind==="sweep"){
+    if (S.kind==="region") V.phi=0;
+    const a=S.kind==="region"?0:t1;
+    if (a>.01) ghost(.62,()=>solid(sol,a));
+    ghost(.75,()=>{ region(reg,0); if (a>.01&&a<TAU-.01) region(reg,a); });
+  } else if (S.kind==="stack"){
+    const n=V.n, w=(S.b-S.a)/n, nt=n>20?32:48;
+    if (flat) for (let i=1;i<=n;i++){ const b=S.a+i*w, a=b-w; ring(a,b,0,f(b),i%2?hot:C.hot2,t1,nt); if (t1<TAU-.01) for (const t of [0,t1]) quad([at(a,0,t),at(b,0,t),at(b,f(b),t),at(a,f(b),t)],reg); }
+    else for (let i=1;i<=n;i++){
+      const b=S.a+i*w, a=b-w, h=f(b), hi=i>1?f(a):0, ho=i<n?f(b+w):0, c=i%2?hot:C.hot2;
+      sweep(seg(h,a,h,b),1,c,0,t1,nt); if (h>ho) sweep(seg(ho,b,h,b),4,c,0,t1,nt);
+      if (a>1e-6&&h>hi) sweep(seg(hi,a,h,a),4,c,0,t1,nt);
+      if (t1<TAU-.01) for (const t of [0,t1]) for (let j=0;j<4;j++) quad([at(h*j/4,a,t),at(h*j/4,b,t),at(h*(j+1)/4,b,t),at(h*(j+1)/4,a,t)],i%2?reg:C.region2);
+    }
+    flush(ctx);
+  } else if (S.kind==="solid"){ ghost(.85,()=>solid(sol,t1)); if (t1<TAU-.01) ghost(.8,()=>{ region(reg,0); region(reg,t1); }); }
+  else {
+    const fade=(S.kind==="unroll"||S.kind==="slab")&&!flat?.42*(1-V.u):.42;
+    ghost(fade,()=>solid(sol,TAU));
+    if (!(V.u>.01)) ghost(.45,()=>region(reg,0));
+  }
+  if (!(V.u>.01)) axisLine();
+
+  const r=f(x);
+  if (flat){
+    if (S.kind==="line"){
+      ghost(.8,()=>sweep(seg(x,0,x,r),4,hot,0,t1)); path(circle(x,r).slice(0,Math.round(72*t1/TAU)+1),C.pos,2.5);
+      path([at(x,0,0),at(x,r,0)],C.v2,5); label("r",at(x,r/2,0),C.v2,16,0,22);
+      if (t1<TAU-.01) path([at(x,0,t1),at(x,r,t1)],C.v2,3);
+    }
+    if (S.kind==="slab"){
+      const x0=Math.max(S.a,x-d); ring(x0,x,0,r,hot); flush(ctx);
+      path(circle(x,r),C.postext,1.5); path([at(x,0,0),at(x,r,0)],C.v2,5); label("r",at(x,r/2,0),C.v2,16,0,22);
+      path([at(x0,r,PI),at(x,r,PI)],C.v3,5); label("dx",at((x0+x)/2,r,PI),C.v3,0,20,20);
+    }
+    if (S.kind==="washer"){
+      ring(Math.max(S.a,x-d),x,g(x),r,hot); flush(ctx); path(circle(x,r),C.postext,1.5); path(circle(x,g(x)),C.postext,1.5);
+      path([at(x,0,0),at(x,r,0)],C.v1,5); label("R",at(x,r*.8,0),C.v1,-18,0,22);
+      path([at(x,0,PI),at(x,g(x),PI)],C.v2,5); label("r",at(x,g(x)/2,PI),C.v2,16,0,22);
+    }
+  } else {
+    if (S.kind==="point"||S.kind==="line"){
+      if (S.kind==="line"){ ghost(.7,()=>sweep(seg(0,x,r,x),8,hot,0,t1)); path(circle(r,x).slice(0,Math.round(72*t1/TAU)+1),C.pos,2.5); path([at(0,x,0),at(r,x,0)],C.v1,5); label("h",at(r/2,x,0),C.v1,18,0,22); }
+      path(circle(0,x).slice(0,Math.round(72*t1/TAU)+1),C.pos,4); path([[0,0,0],at(0,x,0)],C.v2,5); label("r",at(0,x/2,0),C.v2,0,20,22); dot3(at(0,x,0),C.v2);
+      if (t1<TAU-.01) dot3(at(0,x,t1),C.pos);
+    }
+    if (S.kind==="unroll"||S.kind==="slab"){
+      const k=(1-V.u)/Math.max(x,1e-6), th=S.kind==="slab"?d:0, N=60, L=PI*x;
+      const pt=(s,y,o)=>{ const a=k*s, c=k<1e-4; return [(c?s:Math.sin(a)/k)+o*Math.sin(a),y,x-(c?0:(1-Math.cos(a))/k)+o*Math.cos(a)]; };
+      for (let i=0;i<N;i++){ const a=-L+2*L*i/N,b=-L+2*L*(i+1)/N;
+        for (const o of th?[-th/2,th/2]:[0]) for (let j=0;j<4;j++) quad([pt(a,r*j/4,o),pt(b,r*j/4,o),pt(b,r*(j+1)/4,o),pt(a,r*(j+1)/4,o)],hot);
+        if (th) for (const y of [0,r]) quad([pt(a,y,-th/2),pt(b,y,-th/2),pt(b,y,th/2),pt(a,y,th/2)],C.hot2); }
+      if (th) for (const s of [-L,L]) quad([pt(s,0,-th/2),pt(s,r,-th/2),pt(s,r,th/2),pt(s,0,th/2)],C.hot2);
+      if (th) flush(ctx); else ghost(.85,()=>{});
+      const o=th/2, line=Array.from({length:61},(_,i)=>pt(-L+2*L*i/60,0,o));
+      path(line,C.v2,4); label("2πr",pt(0,0,o),C.v2,0,24,22);
+      path([pt(L,0,o),pt(L,r,o)],C.v1,5); label("h",pt(L,r/2,o),C.v1,20,0,22);
+      if (th&&V.u>.5){ path([pt(L,r,-o),pt(L,r,o)],C.v3,5); label("dx",pt(L,r,0),C.v3,16,-18,20); }
+    }
+    if (S.kind==="hdisk"){
+      const q=S.inv(V.y); sweep(seg(V.y,0,V.y,q),5,hot); flush(ctx); path(circle(V.y,q),C.postext,2); path([at(V.y,0,0),at(V.y,q,0)],C.v2,5); label("√(4 − y)",at(V.y,q/2,0),C.v2,0,-18,18);
+    }
+  }
+  /* 곡선과 이름 */
+  if (!(V.u>.01)){
+    const curve=F=>Array.from({length:81},(_,i)=>[X(i/80),F(X(i/80)),0]);
+    path(curve(f),C.v1,4); if (S.g) path(curve(g),C.v2,3);
+    const q=X(S.at||.62); label(S.label,[q,f(q),0],C.v1,flat?-34:46,-24,19);
+    if (S.g) label(S.glabel,[X(.72),g(X(.72)),0],C.v2,30,20,18);
+    for (const t of new Set([S.a,S.b])) label(fmt(t),[t,0,0],C.sub,flat?0:6,18,17);
+  }
+}
+
+/* ---------- 조작 ---------- */
+function rgb(h){ const n=parseInt(h.slice(1),16); return [n>>16,n>>8&255,n&255]; }
+function readColors(){
+  const s=getComputedStyle(document.documentElement), get=k=>s.getPropertyValue("--"+k).trim(), mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+  for (const k of ["bg","ink","sub","axis","v1","v2","v3","pos","postext"]) C[k]=get(k);
+  const dark=document.documentElement.dataset.theme==="dark", w=[255,255,255];
+  C.solid=dark?[86,140,160]:[150,196,214]; C.region=mix(rgb(C.v3),w,dark?0:.25); C.region2=mix(rgb(C.v3),w,dark?.2:.45); C.hot=mix(rgb(C.pos),w,.12); C.hot2=mix(rgb(C.pos),w,.34);
+}
+cv.addEventListener("pointerdown",e=>{ drag=[e.offsetX,e.offsetY]; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove",e=>{ if (!drag) return; az+=(e.offsetX-drag[0])*.01; el=Math.max(-1.2,Math.min(1.4,el+(e.offsetY-drag[1])*.01)); drag=[e.offsetX,e.offsetY]; draw(); });
+for (const t of ["pointerup","pointercancel"]) cv.addEventListener(t,()=>drag=null);
+document.querySelectorAll("#sliders input").forEach(e=>e.addEventListener("input",()=>{ play=null; V[e.parentElement.dataset.k]=+e.value; panel(); draw(); }));
+for (const id of ["cf","ca","cb"]) $(id).addEventListener("input",readCustom);
+SCENES.forEach((s,i)=>{ const b=document.createElement("button"); b.textContent=s.tab; b.onclick=()=>setScene(i); $("steps").append(b); });
+$("prev").onclick=()=>setScene(idx-1); $("next").onclick=()=>setScene(idx+1);
+$("reset").onclick=()=>setScene(idx); $("play").onclick=()=>start();
+function toggleHide(){ hidden=!hidden; $("hide").setAttribute("aria-pressed",hidden); $("hide").textContent=hidden?"식 보기":"식 가리기"; panel(); }
+$("hide").onclick=toggleHide;
+$("theme").onclick=()=>{ const dark=document.documentElement.dataset.theme!=="dark"; document.documentElement.dataset.theme=dark?"dark":"light"; $("theme").setAttribute("aria-pressed",dark); readColors(); draw(); };
+if (!document.documentElement.requestFullscreen) $("full").hidden=true;
+$("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+addEventListener("keydown",e=>{
+  if (e.target.tagName==="INPUT"||e.metaKey||e.ctrlKey||e.altKey) return; const k=e.key.toLowerCase();
+  if (e.key==="ArrowRight"||e.key==="PageDown"){ e.preventDefault(); if (idx<SCENES.length-1) setScene(idx+1); }
+  else if (e.key==="ArrowLeft"||e.key==="PageUp"){ e.preventDefault(); if (idx>0) setScene(idx-1); }
+  else if (k==="h"||k==="ㅗ") toggleHide(); else if (k==="p"||k==="ㅔ") start();
+});
+new ResizeObserver(draw).observe(cv);
+readColors(); setScene((parseInt(location.hash.slice(1),10)||1)-1);
+</script>
+</body>
+</html>
