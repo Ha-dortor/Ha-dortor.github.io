@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>수학 시각화 — 수업자료</title>
+  <meta name="description" content="수업에서 쓰는 수학 시각화 자료 모음">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: #ffffff;
+      color: #1a1d2e;
+      min-height: 100vh;
+      word-break: keep-all;
+    }
+
+    /* 배경 애니메이션 */
+    .bg-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+    header { padding: 72px 0 24px; }
+
+    header h1 {
+      font-size: clamp(2.4rem, 5vw, 4rem);
+      font-weight: 700;
+      line-height: 1.25;
+      background: linear-gradient(135deg, #3b7fe0, #7c5ce0, #d6408f);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      width: fit-content;
+    }
+
+    header p { font-size: 1.15rem; color: #4a5080; margin-top: 8px; line-height: 1.7; }
+
+    section { padding: 28px 0 12px; }
+    section h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 16px; }
+
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 20px; }
+
+    .card {
+      display: block;
+      background: #f4f6fb;
+      border: 1px solid #dde1f0;
+      border-radius: 16px;
+      padding: 24px;
+      color: inherit;
+      text-decoration: none;
+      transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .card:hover, .card:focus-visible {
+      transform: translateY(-4px);
+      border-color: #7f8bd0;
+      box-shadow: 0 16px 40px rgba(90, 100, 180, 0.15);
+    }
+
+    .card:focus-visible { outline: 3px solid #5c6bc0; outline-offset: 2px; }
+    .card svg { display: block; width: 100%; height: 130px; margin-bottom: 16px; }
+    .card h3 { font-size: 1.3rem; margin-bottom: 6px; }
+    .card p { color: #4a5080; line-height: 1.65; }
+
+    footer { padding: 40px 0 32px; color: #666e98; font-size: 0.9rem; }
+    footer a { color: #2f6fd0; }
+
+    @media (max-width: 640px) { header { padding-top: 44px; } }
+    @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+  </style>
+</head>
+<body>
+
+<canvas class="bg-canvas" id="bgCanvas"></canvas>
+
+<div class="wrap">
+<header>
+  <h1>수학 시각화</h1>
+  <p>수업에서 쓰는 자료입니다. 직접 움직이며 눈으로 확인하세요.</p>
+</header>
+
+<main>
+<!-- 새 자료를 추가할 때: 폴더를 올리고, 알맞은 과목의 cards 안에 <a class="card"> 묶음을 하나 복사해 고칩니다. -->
+
+<section>
+  <h2>선형대수</h2>
+  <div class="cards">
+
+    <a class="card" href="determinant/">
+      <svg viewBox="0 0 260 130" aria-hidden="true">
+        <path d="M50 112 L170 82 L215 18 L95 48 Z" fill="#e0a100" fill-opacity=".28" stroke="#e0a100" stroke-width="2"/>
+        <path d="M50 112 L163 84" stroke="#1b5fcc" stroke-width="5"/><path d="M172 82 L155 78 L159 93 Z" fill="#1b5fcc"/>
+        <path d="M50 112 L90 55" stroke="#cc3d2a" stroke-width="5"/><path d="M96 47 L81 55 L93 64 Z" fill="#cc3d2a"/>
+      </svg>
+      <h3>행렬식</h3>
+      <p>행렬식이 넓이와 부피인 이유, ad − bc가 나오는 과정, 음수와 0의 의미를 봅니다.</p>
+    </a>
+
+    <a class="card" href="eigenvector/">
+      <svg viewBox="0 0 260 130" aria-hidden="true">
+        <path d="M30 125 L230 5" stroke="#e0a100" stroke-width="3" stroke-dasharray="9 7"/>
+        <path d="M80 95 L178 36" stroke="#cc3d2a" stroke-width="9"/><path d="M195 26 L169 29 L181 48 Z" fill="#cc3d2a"/>
+        <path d="M80 95 L117 73" stroke="#1b5fcc" stroke-width="5"/><path d="M127 67 L110 69 L118 82 Z" fill="#1b5fcc"/>
+      </svg>
+      <h3>고유벡터와 고유값</h3>
+      <p>곱해도 방향이 그대로인 벡터를 찾고, det(A − λI) = 0의 뜻을 그림으로 확인합니다.</p>
+    </a>
+
+  </div>
+</section>
+
+<section>
+  <h2>기하</h2>
+  <div class="cards">
+
+    <a class="card" href="https://junglemint.github.io/conic_sections.html">
+      <svg viewBox="0 0 260 130" aria-hidden="true">
+        <g fill="none" stroke="#5c6bc0" stroke-width="2.5"><path d="M130 10 L75 112 M130 10 L185 112"/><ellipse cx="130" cy="112" rx="55" ry="12"/></g>
+        <ellipse cx="128" cy="70" rx="38" ry="11" transform="rotate(-16 128 70)" fill="#d6408f" fill-opacity=".25" stroke="#d6408f" stroke-width="3"/>
+      </svg>
+      <h3>원뿔 곡선</h3>
+      <p>원뿔을 자르는 각도를 바꾸며 원, 타원, 포물선, 쌍곡선이 만들어지는 과정을 관찰합니다.</p>
+    </a>
+
+  </div>
+</section>
+</main>
+
+<footer>© 2026 수학 시각화 프로젝트 · <a href="https://github.com/Ha-dortor/Ha-dortor.github.io">GitHub</a></footer>
+</div>
+
+<script>
+// 배경: 느리게 떠다니는 점들
+(function () {
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let w, h, particles;
+
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+
+  function init() {
+    resize();
+    particles = [];
+    const count = Math.floor((w * h) / 18000);
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.5 + 0.5,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        alpha: Math.random() * 0.4 + 0.1,
+      });
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0) p.x = w;
+      if (p.x > w) p.x = 0;
+      if (p.y < 0) p.y = h;
+      if (p.y > h) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(90, 100, 180, ${p.alpha * 1.1})`;
+      ctx.fill();
+    }
+
+    // 가까운 점 사이 연결선
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = dx * dx + dy * dy;
+        if (dist < 5000) {
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(90, 100, 180, ${0.088 * (1 - dist / 5000)})`;
+          ctx.stroke();
+        }
+      }
+    }
+
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', init);
+  init();
+  draw();
+})();
+</script>
+
+</body>
+</html>
